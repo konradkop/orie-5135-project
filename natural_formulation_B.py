@@ -1,20 +1,24 @@
 """
-ORIE 5135 Project - Natural ILP Formulation
+ORIE 5135 Project - Clique-Strengthened ILP Formulation (Part B)
 Konrad Kopko (kk2239)
 
-Exam scheduling problem solved with the natural (descriptive) ILP:
-    min   sum_j y_j
-    s.t.  sum_j x_{ij}        = 1      for all i in V
-          sum_i r_i x_{ij}    <= R     for all j in T
-          x_{ij}              <= y_j   for all i in V, j in T
-          x_{ij} + x_{i'j}    <= 1     for all (i, i') in E, j in T
-          x_{ij}, y_j         in {0,1}
+Same as the natural formulation, but the pairwise conflict constraints
+    x_{ij} + x_{i'j} <= 1   for all (i, i') in E, j in T
+are replaced by clique inequalities
+    sum_{i in C} x_{ij} <= 1   for all C in calC, j in T
+where calC is a collection of cliques of G that covers every edge.
+
+We use the set of MAXIMAL cliques of G (computed via Bron-Kerbosch through
+networkx.find_cliques). Every edge of G is contained in at least one maximal
+clique, so this is a valid edge cover; and clique inequalities on maximal
+cliques dominate those on any sub-clique, so this is the strongest LP cut
+set among "clique-only" choices.
 
 Usage:
-    py natural_formulation.py <instance.json> [time_limit_seconds]
+    python natural_formulation_B.py <instance.json> [time_limit_seconds]
 
 Example:
-    py natural_formulation.py dataset1/instance_01.json 120
+    py natural_formulation_B_greedy.py dataset1/instance_01.json 120
 """
 
 import json
@@ -23,6 +27,7 @@ import time
 from pathlib import Path
 
 import gurobipy as gp
+import networkx as nx
 from gurobipy import GRB
 
 
@@ -31,14 +36,9 @@ from gurobipy import GRB
 # ---------------------------------------------------------------------------
 
 def load_instance(path):
-    """Load a problem instance from a JSON file.
-
-    The JSON is expected to have keys: m, n, R, r (length m, 1-indexed in spec
-    but stored as a 0-indexed list), edges (list of [i, i'] pairs, 1-indexed).
-    """
+    """Load a problem instance from a JSON file."""
     with open(path, "r") as f:
         data = json.load(f)
-    # Basic sanity checks
     assert len(data["r"]) == data["m"], "r must have length m"
     for (a, b) in data["edges"]:
         assert 1 <= a <= data["m"] and 1 <= b <= data["m"], "edge out of range"
@@ -46,15 +46,45 @@ def load_instance(path):
 
 
 # ---------------------------------------------------------------------------
+# Clique enumeration
+# ---------------------------------------------------------------------------
+
+def maximal_cliques(m, edges):
+    """Return the list of maximal cliques in the conflict graph G.
+
+    Vertices are 0-indexed. Cliques are returned as lists of integer vertices.
+    Implementation: Bron-Kerbosch with pivoting, via networkx.find_cliques.
+    """
+    G = nx.Graph()
+    G.add_nodes_from(range(m))
+    G.add_edges_from((a - 1, b - 1) for (a, b) in edges)
+    return [list(C) for C in nx.find_cliques(G)]
+
+
+def clique_summary(cliques):
+    """Return summary statistics about a clique collection (for reporting)."""
+    if not cliques:
+        return {"num_cliques": 0, "max_size": 0, "mean_size": 0.0,
+                "num_size_2": 0, "num_size_ge_3": 0}
+    sizes = [len(C) for C in cliques]
+    return {
+        "num_cliques": len(cliques),
+        "max_size": max(sizes),
+        "mean_size": sum(sizes) / len(sizes),
+        "num_size_2": sum(1 for s in sizes if s == 2),
+        "num_size_ge_3": sum(1 for s in sizes if s >= 3),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Model construction
 # ---------------------------------------------------------------------------
 
 def build_model(instance, time_limit=120, verbose=True):
-    """Build the natural ILP for the exam scheduling problem.
+    """Build the clique-strengthened ILP for the exam scheduling problem.
 
-    Returns (model, x, y) where x[i, j] and y[j] are the decision variables.
-    Indices are 0-based internally; the JSON edge list is converted from
-    1-based to 0-based.
+    Returns (model, x, y, cliques) where x[i, j], y[j] are the decision
+    variables and `cliques` is the list of maximal cliques used.
     """
     m = instance["m"]
     n = instance["n"]
@@ -62,7 +92,7 @@ def build_model(instance, time_limit=120, verbose=True):
     r = instance["r"]
     edges = instance["edges"]
 
-    model = gp.Model("exam_scheduling_natural")
+    model = gp.Model("exam_scheduling_clique")
     model.Params.TimeLimit = time_limit
     if not verbose:
         model.Params.OutputFlag = 0
@@ -70,37 +100,37 @@ def build_model(instance, time_limit=120, verbose=True):
     # -----------------------------------------------------------------------
     # Decision variables
     # -----------------------------------------------------------------------
-    # x[i, j] = 1 if exam i is scheduled in time slot j
     x = model.addVars(m, n, vtype=GRB.BINARY, name="x")
-    # y[j] = 1 if time slot j is used
     y = model.addVars(n, vtype=GRB.BINARY, name="y")
 
     # -----------------------------------------------------------------------
-    # Objective: minimize the number of used time slots
+    # Objective
     # -----------------------------------------------------------------------
     model.setObjective(gp.quicksum(y[j] for j in range(n)), GRB.MINIMIZE)
 
     # -----------------------------------------------------------------------
-    # (1) Every exam must be assigned to exactly one time slot
+    # (1) Each exam assigned exactly once
     # -----------------------------------------------------------------------
     model.addConstrs(
         (gp.quicksum(x[i, j] for j in range(n)) == 1 for i in range(m)),
         name="assign",
     )
 
+# -----------------------------------------------------------------------
+    # (2) Proctor budget per slot (linked form)
+    #     sum_i r_i x_{ij} <= R * y_j enforces capacity when y_j = 1 and
+    #     forbids load when y_j = 0. Summing over j yields the LP bound
+    #     sum_j y_j >= (sum_i r_i) / R, which is what makes the relaxation
+    #     non-trivial; the un-linked variant <= R has LP relaxation = 1.
     # -----------------------------------------------------------------------
-    # (2) Proctor budget per slot
-    #     We use sum_i r_i x_{ij} <= R (not <= R * y_j) and rely on the
-    #     linking constraint (3) to push y_j up. This gives a tighter LP
-    #     relaxation than the aggregated alternative.
-    # -----------------------------------------------------------------------
+
     model.addConstrs(
-        (gp.quicksum(r[i] * x[i, j] for i in range(m)) <= R for j in range(n)),
+        (gp.quicksum(r[i] * x[i, j] for i in range(m)) <= R * y[j] for j in range(n)),
         name="proctor",
     )
 
     # -----------------------------------------------------------------------
-    # (3) Linking constraint: a slot is "used" if any exam is in it
+    # (3) Linking constraint
     # -----------------------------------------------------------------------
     model.addConstrs(
         (x[i, j] <= y[j] for i in range(m) for j in range(n)),
@@ -108,31 +138,53 @@ def build_model(instance, time_limit=120, verbose=True):
     )
 
     # -----------------------------------------------------------------------
-    # (4) Conflict constraints: edges in G force exams into different slots
+    # (4*) Clique inequalities (replacing pairwise conflict constraints)
+    #
+    #   For every maximal clique C in G and every time slot j:
+    #       sum_{i in C} x_{ij} <= 1
+    #
+    # This dominates the pairwise constraints x_{ij} + x_{i'j} <= 1 on every
+    # edge (i, i') in C, and strictly tightens the LP relaxation for cliques
+    # of size >= 3.
     # -----------------------------------------------------------------------
-    # Edges are given 1-indexed in the JSON; convert to 0-indexed.
-    edge_pairs = [(a - 1, b - 1) for (a, b) in edges]
-    model.addConstrs(
-        (x[i1, j] + x[i2, j] <= 1
-         for (i1, i2) in edge_pairs
-         for j in range(n)),
-        name="conflict",
-    )
+    cliques = maximal_cliques(m, edges)
+    for c_idx, C in enumerate(cliques):
+        for j in range(n):
+            model.addConstr(
+                gp.quicksum(x[i, j] for i in C) <= 1,
+                name=f"clique_{c_idx}_{j}",
+            )
 
-    return model, x, y
+    return model, x, y, cliques
 
+def solve_lp_relaxation(model):
+    """
+    Solve the LP relaxation of a Gurobi model and return the objective value.
+    """
+    model.update()  
+    lp = model.relax()
+    lp.optimize()
+
+    if lp.SolCount > 0:
+        return float(lp.ObjVal)
+
+    return None
 
 # ---------------------------------------------------------------------------
 # Solve and extract results
 # ---------------------------------------------------------------------------
 
 def solve_and_extract(instance, time_limit=120, verbose=True):
-    """Build, solve, and extract a structured result dictionary."""
     m = instance["m"]
     n = instance["n"]
 
     wall_start = time.time()
-    model, x, y = build_model(instance, time_limit=time_limit, verbose=verbose)
+    model, x, y, cliques = build_model(
+        instance, time_limit=time_limit, verbose=verbose
+    )
+
+    lp_relaxation = solve_lp_relaxation(model)
+
     model.optimize()
     wall_elapsed = time.time() - wall_start
 
@@ -143,6 +195,12 @@ def solve_and_extract(instance, time_limit=120, verbose=True):
         "gurobi_runtime_sec": model.Runtime,
         "num_vars": model.NumVars,
         "num_constrs": model.NumConstrs,
+        "clique_stats": clique_summary(cliques),
+        "num_edges": len(instance["edges"]),
+        "lp_relaxation": lp_relaxation,
+        "bb_nodes": float(model.NodeCount),
+        "solver_time_sec": float(model.Runtime),
+        "solved_to_optimality": model.Status == GRB.OPTIMAL,
     }
 
     if model.SolCount > 0:
@@ -150,19 +208,18 @@ def solve_and_extract(instance, time_limit=120, verbose=True):
         result["best_bound"] = float(model.ObjBound)
         result["mip_gap"] = float(model.MIPGap)
 
-        # Extract schedule: slot -> list of exam indices (1-indexed)
         schedule = {}
         for j in range(n):
             assigned = [i + 1 for i in range(m) if x[i, j].X > 0.5]
             if assigned:
                 schedule[j + 1] = assigned
         result["schedule"] = schedule
-
-        # Verify feasibility as a sanity check
         result["feasible"] = _verify(instance, schedule)
     else:
         result["objective"] = None
-        result["best_bound"] = float(model.ObjBound) if model.Status != GRB.INFEASIBLE else None
+        result["best_bound"] = (
+            float(model.ObjBound) if model.Status != GRB.INFEASIBLE else None
+        )
         result["mip_gap"] = None
         result["schedule"] = None
         result["feasible"] = None
@@ -171,7 +228,6 @@ def solve_and_extract(instance, time_limit=120, verbose=True):
 
 
 def _status_name(status):
-    """Map a Gurobi status code to a human-readable name."""
     names = {
         GRB.OPTIMAL: "OPTIMAL",
         GRB.TIME_LIMIT: "TIME_LIMIT",
@@ -185,7 +241,7 @@ def _status_name(status):
 
 
 def _verify(instance, schedule):
-    """Sanity check: every exam appears once, capacity respected, no conflicts."""
+    """Sanity check on the returned schedule."""
     m = instance["m"]
     R = instance["R"]
     r = instance["r"]
@@ -193,14 +249,12 @@ def _verify(instance, schedule):
     for (a, b) in instance["edges"]:
         edges.add((min(a, b), max(a, b)))
 
-    # Each exam appears exactly once
     seen = []
     for exams in schedule.values():
         seen.extend(exams)
     if sorted(seen) != list(range(1, m + 1)):
         return False
 
-    # Per-slot capacity and conflict checks
     for exams in schedule.values():
         if sum(r[i - 1] for i in exams) > R:
             return False
@@ -217,6 +271,7 @@ def _verify(instance, schedule):
 # ---------------------------------------------------------------------------
 
 def print_results(result):
+    cs = result["clique_stats"]
     print()
     print("=" * 64)
     print(f"Status:           {result['status_name']}")
@@ -224,7 +279,16 @@ def print_results(result):
     print(f"Gurobi runtime:   {result['gurobi_runtime_sec']:.2f} s")
     print(f"Variables:        {result['num_vars']}")
     print(f"Constraints:      {result['num_constrs']}")
+    print()
+    print("Clique stats (conflict graph G):")
+    print(f"  |E|:                  {result['num_edges']}")
+    print(f"  # maximal cliques:    {cs['num_cliques']}")
+    print(f"    of size 2:          {cs['num_size_2']}")
+    print(f"    of size >= 3:       {cs['num_size_ge_3']}")
+    print(f"  Largest clique size:  {cs['max_size']}")
+    print(f"  Mean clique size:     {cs['mean_size']:.2f}")
     if result["objective"] is not None:
+        print()
         print(f"Objective:        {result['objective']:.0f} time slots")
         print(f"Best bound:       {result['best_bound']:.4f}")
         print(f"MIP gap:          {result['mip_gap']:.4%}")
@@ -234,7 +298,7 @@ def print_results(result):
         for slot, exams in sorted(result["schedule"].items()):
             print(f"  Slot {slot:>3}: exams {exams}")
     else:
-        print("No feasible solution found.")
+        print("\nNo feasible solution found.")
     print("=" * 64)
 
 
@@ -244,7 +308,7 @@ def print_results(result):
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python natural_formulation.py <instance.json> [time_limit_sec]")
+        print("Usage: python natural_formulation_B.py <instance.json> [time_limit_sec]")
         sys.exit(1)
 
     instance_path = Path(sys.argv[1])
@@ -257,8 +321,18 @@ def main():
         f"|E| = {len(instance['edges'])}"
     )
 
-    result = solve_and_extract(instance, time_limit=time_limit, verbose=True)
-    print_results(result)
+    json_mode = "--json" in sys.argv
+
+    result = solve_and_extract(
+        instance,
+        time_limit=time_limit,
+        verbose=not json_mode
+    )
+
+    if json_mode:
+        print(json.dumps(result))
+    else:
+        print_results(result)
 
 
 if __name__ == "__main__":

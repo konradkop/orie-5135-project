@@ -1,0 +1,31 @@
+instance,formulation,status,lp_relaxation,bb_nodes,solver_time_sec,optimal,objective,error
+instance_01.json,Natural_A,2,6.320000000000001,1.0,3.3389999866485596,True,8.0,
+instance_01.json,Natural_B,2,6.3199999999999985,11.0,5.305000066757202,True,8.0,
+instance_01.json,Stable_Set,2,7.1833333333333345,1.0,0.03800010681152344,True,8.0,
+instance_02.json,Natural_A,2,7.32,4288.0,18.706000089645386,True,9.0,
+instance_02.json,Natural_B,2,7.32,3766.0,18.80999994277954,True,9.0,
+instance_02.json,Stable_Set,2,7.920634920634921,1.0,0.06299996376037598,True,9.0,
+instance_03.json,Natural_A,2,7.88,211.0,7.003999948501587,True,9.0,
+instance_03.json,Natural_B,2,7.880000000000001,251.0,6.125,True,9.0,
+instance_03.json,Stable_Set,2,8.11871227364185,1.0,0.06399989128112793,True,9.0,
+instance_04.json,Natural_A,2,12.84,28349.0,99.8840000629425,True,13.0,
+instance_04.json,Natural_B,9,12.840000000000005,40905.0,120.01400017738342,False,14.0,
+instance_04.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_04.json', '120', '--json']' timed out after 150 seconds"
+instance_05.json,Natural_A,2,12.4,1.0,14.924999952316284,True,13.0,
+instance_05.json,Natural_B,2,12.400000000000002,1.0,11.498000144958496,True,13.0,
+instance_05.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_05.json', '120', '--json']' timed out after 150 seconds"
+instance_06.json,Natural_A,9,12.879999999999995,21753.0,120.02500009536743,False,14.0,
+instance_06.json,Natural_B,9,12.880000000000003,19142.0,120.03200006484985,False,14.0,
+instance_06.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_06.json', '120', '--json']' timed out after 150 seconds"
+instance_07.json,Natural_A,9,12.680000000000001,5139.0,120.04999995231628,False,14.0,
+instance_07.json,Natural_B,2,12.680000000000001,7153.0,86.7020001411438,True,13.0,
+instance_07.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_07.json', '120', '--json']' timed out after 150 seconds"
+instance_08.json,Natural_A,2,15.36,1.0,4.610000133514404,True,16.0,
+instance_08.json,Natural_B,2,15.360000000000003,1.0,21.796000003814697,True,16.0,
+instance_08.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_08.json', '120', '--json']' timed out after 150 seconds"
+instance_09.json,Natural_A,2,14.160000000000004,1.0,25.59500002861023,True,15.0,
+instance_09.json,Natural_B,2,14.159999999999998,1.0,32.80800008773804,True,15.0,
+instance_09.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_09.json', '120', '--json']' timed out after 150 seconds"
+instance_10.json,Natural_A,9,14.679999999999993,2140.0,120.04100012779236,False,16.0,
+instance_10.json,Natural_B,9,14.68,11009.0,120.02899980545044,False,16.0,
+instance_10.json,Stable_Set,FAILED,,,,,,"Command '['C:\\Users\\13479\\AppData\\Local\\Programs\\Python\\Python312\\python.exe', 'stable_set.py', 'dataset1\\instance_10.json', '120', '--json']' timed out after 150 seconds"
