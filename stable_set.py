@@ -31,74 +31,41 @@ def load_instance(path):
         assert 1 <= a <= data["m"] and 1 <= b <= data["m"], "edge out of range"
     return data
 
-
-# ---------------------------------------------------------------------------
-# Feasible grouping enumeration
-# ---------------------------------------------------------------------------
-# had to set a max_k of 8 or else this thing blows up on the larger instances
-
-# def enumerate_feasible_groupings(instance, max_k=8):
-#     m = instance["m"]
-#     R = instance["R"]
-#     r = instance["r"]
-#     edges = instance["edges"]
-
-#     G = nx.Graph()
-#     G.add_nodes_from(range(m))
-#     G.add_edges_from((a - 1, b - 1) for (a, b) in edges)
-
-#     groupings = []
-
-#     for k in range(1, max_k + 1):
-#         for S in combinations(range(m), k):
-
-#             if sum(r[i] for i in S) > R:
-#                 continue
-
-#             feasible = True
-#             for i in range(len(S)):
-#                 for j in range(i + 1, len(S)):
-#                     if G.has_edge(S[i], S[j]):
-#                         feasible = False
-#                         break
-#                 if not feasible:
-#                     break
-
-#             if feasible:
-#                 groupings.append(tuple(S))
-
-#     return groupings
-
-
-# maximal version
 def enumerate_feasible_groupings(instance):
-    """
-    Enumerate feasible exam groupings much faster.
-
-    We enumerate maximal stable sets of the conflict graph by
-    finding maximal cliques in the complement graph, then
-    keep only those that satisfy the proctor capacity.
-
-    Exams are stored 0-indexed internally.
-    """
+    """Enumerate ALL feasible groupings: every stable set S with sum r_i <= R."""
     m = instance["m"]
     R = instance["R"]
     r = instance["r"]
     edges = instance["edges"]
 
-    # conflict graph
-    G = nx.Graph()
-    G.add_nodes_from(range(m))
-    G.add_edges_from((a - 1, b - 1) for (a, b) in edges)
-
-    # complement graph
-    Gc = nx.complement(G)
+    # adjacency for O(1) conflict checks
+    adj = [set() for _ in range(m)]
+    for (a, b) in edges:
+        adj[a - 1].add(b - 1)
+        adj[b - 1].add(a - 1)
 
     groupings = []
 
-    for S in nx.find_cliques(Gc):
-        if sum(r[i] for i in S) <= R:
-            groupings.append(tuple(sorted(S)))
+    def extend(current, candidates, load):
+        # current is itself a feasible grouping; record it
+        groupings.append(tuple(current))
+        for idx, i in enumerate(candidates):
+            new_load = load + r[i]
+            if new_load > R:
+                continue                       # capacity prune
+            # keep only later candidates that don't conflict with i
+            new_candidates = [
+                c for c in candidates[idx + 1:] if c not in adj[i]
+            ]
+            extend(current + [i], new_candidates, new_load)
+
+    # seed: start from each exam in turn (only later exams are added inside,
+    # so each grouping is generated exactly once in sorted order)
+    for i in range(m):
+        if r[i] > R:
+            continue
+        candidates = [j for j in range(i + 1, m) if j not in adj[i]]
+        extend([i], candidates, r[i])
 
     return groupings
 

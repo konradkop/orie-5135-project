@@ -1,0 +1,39 @@
+instance,formulation,status,lp_relaxation,bb_nodes,solver_time_sec,optimal,objective,error
+instance_01.json,Natural_A,2,16.320000000000004,1.0,20.692000150680542,True,17.0,
+instance_01.json,Natural_B,2,16.32000000000002,411.0,45.51100015640259,True,17.0,
+instance_02.json,Natural_A,2,16.08000000000001,1.0,39.265000104904175,True,17.0,
+instance_02.json,Natural_B,2,16.080000000000002,1.0,26.42199993133545,True,17.0,
+instance_03.json,Natural_A,2,16.280000000000005,1.0,31.174000024795532,True,17.0,
+instance_03.json,Natural_B,2,16.279999999999998,1.0,14.553999900817871,True,17.0,
+instance_04.json,Natural_A,9,16.759999999999998,13943.0,600.0730001926422,False,18.0,
+instance_04.json,Natural_B,9,16.76,74555.0,600.0349998474121,False,18.0,
+instance_05.json,Natural_A,2,16.599999999999994,203.0,47.46499991416931,True,17.0,
+instance_05.json,Natural_B,2,16.6,17759.0,232.77099990844727,True,17.0,
+instance_06.json,Natural_A,2,17.760000000000005,2415.0,167.4689998626709,True,18.0,
+instance_06.json,Natural_B,2,17.759999999999998,230.0,39.83399987220764,True,18.0,
+instance_07.json,Natural_A,9,16.88,3610.0,600.0880000591278,False,18.0,
+instance_07.json,Natural_B,9,16.879999999999995,162259.0,600.0350000858307,False,18.0,
+instance_08.json,Natural_A,9,16.84,93517.0,600.0750000476837,False,18.0,
+instance_08.json,Natural_B,2,16.84,5273.0,129.87800002098083,True,17.0,
+instance_09.json,Natural_A,9,18.000000000000004,15333.0,600.0629999637604,False,19.0,
+instance_09.json,Natural_B,9,18.000000000000004,18781.0,600.0410001277924,False,19.0,
+instance_10.json,Natural_A,FAILED,,,,,,"Traceback (most recent call last):
+  File ""C:\Users\13479\Desktop\OPR\natural_formulation_A.py"", line 298, in <module>
+    main()
+  File ""C:\Users\13479\Desktop\OPR\natural_formulation_A.py"", line 277, in main
+    instance = load_instance(instance_path)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""C:\Users\13479\Desktop\OPR\natural_formulation_A.py"", line 36, in load_instance
+    with open(path, ""r"") as f:
+         ^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'dataset2\\instance_10.json'"
+instance_10.json,Natural_B,FAILED,,,,,,"Traceback (most recent call last):
+  File ""C:\Users\13479\Desktop\OPR\natural_formulation_B_greedy.py"", line 381, in <module>
+    main()
+  File ""C:\Users\13479\Desktop\OPR\natural_formulation_B_greedy.py"", line 360, in main
+    instance = load_instance(instance_path)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""C:\Users\13479\Desktop\OPR\natural_formulation_B_greedy.py"", line 40, in load_instance
+    with open(path, ""r"") as f:
+         ^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'dataset2\\instance_10.json'"
