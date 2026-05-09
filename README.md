@@ -1,4 +1,16 @@
-# ORIE 5135 Project — Data Package
+# ORIE 5135 Project — Konrad 
+
+
+To run all the formulations run:
+
+For dataset1
+python run_data.py
+
+For dataset2
+python run_data2.py
+
+
+--------------------------------------------------------------------------------------------
 
 ## Instance Format
 
